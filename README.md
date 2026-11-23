@@ -2,6 +2,8 @@
 
 Application Android de suivi musculation (hors ligne), style Hevy.
 
+📖 **[Manuel d'utilisation](MANUEL.md)** — version iPhone : [infantino-fit-web](https://github.com/1989sam/infantino-fit-web)
+
 ## Contenu
 - `assets/www/` : l'application (HTML/CSS/JS) — `app.js` (logique), `program.js` (programme J1–J5), `db.js` (873 exercices)
 - `src/` : code Android (WebView, sauvegarde fichier, export/import, vibration, alarme de fin de repos)

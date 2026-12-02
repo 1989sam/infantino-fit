@@ -22,7 +22,12 @@ import android.webkit.WebViewClient;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+
 import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -34,6 +39,9 @@ public class MainActivity extends Activity {
     private static final int REQ_EXPORT = 11;
     private static final int REQ_IMPORT = 12;
     private static final int REQ_FILE = 13;
+    static final String ACTION_INSTALL = "be.infantino.fit.INSTALL_STATUS";
+    /** Fichier de version publié sur GitHub (dépôt public) */
+    static final String UPDATE_URL = "https://raw.githubusercontent.com/1989sam/infantino-fit/main/version.json";
 
     private WebView web;
     private String pendingExport;
@@ -85,6 +93,71 @@ public class MainActivity extends Activity {
             try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1); } catch (Exception e) { }
         }
         web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent == null || !ACTION_INSTALL.equals(intent.getAction())) return;
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) { try { startActivity(confirm); } catch (Exception e) { } }
+        } else if (status != PackageInstaller.STATUS_SUCCESS) {
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            js("window.onUpdateError&&onUpdateError(" + quote("Installation annulée ou refusée" + (msg != null ? " (" + msg + ")" : "")) + ")");
+        }
+    }
+
+    static String httpGet(String u) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setUseCaches(false);
+        c.setRequestProperty("Cache-Control", "no-cache");
+        if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+        return readAll(c.getInputStream());
+    }
+
+    private void downloadAndInstall(String apkUrl) {
+        try {
+            File f = new File(getCacheDir(), "update.apk");
+            HttpURLConnection c = (HttpURLConnection) new URL(apkUrl).openConnection();
+            c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(true);
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 307 || code == 308) {
+                c = (HttpURLConnection) new URL(c.getHeaderField("Location")).openConnection();
+                code = c.getResponseCode();
+            }
+            if (code != 200) throw new Exception("HTTP " + code);
+            long total = c.getContentLength();
+            InputStream in = c.getInputStream();
+            FileOutputStream out = new FileOutputStream(f);
+            byte[] buf = new byte[65536]; long done = 0; int n, last = -1;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n); done += n;
+                int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                if (pct != last && (pct % 5 == 0)) { last = pct; js("window.onUpdateProgress&&onUpdateProgress(" + pct + ")"); }
+            }
+            out.close(); in.close();
+            js("window.onUpdateProgress&&onUpdateProgress(100)");
+
+            PackageInstaller pi = getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            sp.setAppPackageName(getPackageName());
+            int id = pi.createSession(sp);
+            PackageInstaller.Session s = pi.openSession(id);
+            OutputStream os = s.openWrite("infantino-fit.apk", 0, f.length());
+            InputStream fi = new FileInputStream(f);
+            while ((n = fi.read(buf)) > 0) os.write(buf, 0, n);
+            s.fsync(os); os.close(); fi.close();
+            Intent i = new Intent(this, MainActivity.class).setAction(ACTION_INSTALL);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 31) flags |= 0x02000000; // FLAG_MUTABLE : le système ajoute le statut
+            PendingIntent p = PendingIntent.getActivity(this, id, i, flags);
+            s.commit(p.getIntentSender());
+            s.close();
+        } catch (Exception e) {
+            js("window.onUpdateError&&onUpdateError(" + quote("Téléchargement impossible : " + e.getMessage()) + ")");
+        }
     }
 
     @Override
@@ -284,6 +357,30 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String version() { return "1.0"; }
+        public String version() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return "{\"name\":\"" + pi.versionName + "\",\"code\":" + pi.versionCode + "}";
+            } catch (Exception e) { return "{\"name\":\"?\",\"code\":0}"; }
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(new Runnable() {
+                public void run() {
+                    try { js("window.onUpdateInfo&&onUpdateInfo(" + quote(httpGet(UPDATE_URL + "?t=" + System.currentTimeMillis())) + ")"); }
+                    catch (Exception e) { js("window.onUpdateInfo&&onUpdateInfo(null)"); }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void downloadUpdate(final String apkUrl) {
+            if (!apkUrl.startsWith("https://github.com/1989sam/") && !apkUrl.startsWith("https://raw.githubusercontent.com/1989sam/")) {
+                js("window.onUpdateError&&onUpdateError('Adresse de mise à jour refusée')");
+                return;
+            }
+            new Thread(new Runnable() { public void run() { downloadAndInstall(apkUrl); } }).start();
+        }
     }
 }

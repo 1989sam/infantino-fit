@@ -43,6 +43,33 @@ const COLORS = ['#e3242f', '#2f8cff', '#19b36b', '#f5a623', '#a259ff', '#ff5fa2'
 const MEAS = [['weight', 'Poids', 'kg'], ['fat', 'Masse grasse', '%'], ['waist', 'Tour de taille', 'cm'], ['chest', 'Poitrine', 'cm'], ['arm', 'Bras', 'cm'], ['thigh', 'Cuisse', 'cm'], ['hips', 'Hanches', 'cm'], ['calf', 'Mollet', 'cm']];
 const WD = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
+/* ---------- version & mises à jour ---------- */
+const WEB_VERSION = { name: '1.1', code: 2 };
+let APP_VER = WEB_VERSION;
+try { if (AND && AND.version) APP_VER = JSON.parse(AND.version()); } catch (e) { }
+let UPD = null, updManual = false, updState = '';
+window.onUpdateInfo = txt => {
+  let info = null; try { info = txt ? JSON.parse(txt) : null; } catch (e) { }
+  if (!info || !info.versionCode) { if (updManual) toast('Vérification impossible (pas de connexion ?)'); updManual = false; return; }
+  S.updLast = Date.now(); save();
+  if (info.versionCode > APP_VER.code) {
+    UPD = info; updState = '';
+    if (updManual || curV().name === 'home') toast('Mise à jour ' + info.versionName + ' disponible');
+    if (['home', 'settings'].includes(curV().name)) rerender();
+  } else { UPD = null; if (updManual) toast('Infantino-Fit est à jour (version ' + APP_VER.name + ')'); }
+  updManual = false;
+};
+window.onUpdateProgress = p => { updState = p >= 100 ? 'Installation…' : 'Téléchargement : ' + p + ' %'; $$('.updState').forEach(el => el.textContent = updState); };
+window.onUpdateError = msg => { updState = ''; toast(msg); $$('.updState').forEach(el => el.textContent = msg); $$('.updBtn').forEach(b => b.disabled = false); };
+function checkUpdate(manual) { if (!AND || !AND.checkUpdate) return; updManual = !!manual; if (manual) toast('Recherche de mise à jour…'); AND.checkUpdate(); }
+function updCard() {
+  if (!UPD) return '';
+  return `<div class="card install"><b>Mise à jour disponible : version ${esc(UPD.versionName)}</b>
+    ${UPD.notes ? `<div class="small muted" style="margin:6px 0 10px;white-space:pre-line">${esc(UPD.notes)}</div>` : ''}
+    <button class="btn green block updBtn" data-a="installUpd">Télécharger et installer</button>
+    <div class="tiny updState" style="margin-top:6px">${esc(updState || 'Tes données sont conservées.')}</div></div>`;
+}
+
 /* ---------- base d'exercices ---------- */
 const DBMAP = {};
 (window.EXDB || []).forEach(e => { DBMAP[e.id] = e; e._s = norm((e.fr || '') + ' ' + e.en); });
@@ -73,7 +100,7 @@ let S;
 function defaults() {
   return {
     v: 1, created: Date.now(),
-    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 2, 3, 4, 5], goal: 5 },
+    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 2, 3, 4, 5], goal: 5, autoUpdate: true },
     templates: [], rotation: [], customEx: [], workouts: [], body: [], active: null
   };
 }
@@ -242,6 +269,11 @@ SCREENS.home = () => {
   const planToday = isPlanDay(new Date());
   let heroLbl = planToday && !doneToday ? 'Séance du jour' : doneToday ? 'Bravo, séance faite aujourd\'hui 💪' : 'Jour de repos — prochaine séance';
   let h = '';
+  h += updCard();
+  if (!AND && !IS_STANDALONE) {
+    h += IS_IOS ? `<div class="card install small">📲 <b>Installe l'app sur ton iPhone</b><br>Dans Safari, touche <b>Partager</b> (carré avec flèche ↑) puis <b>Sur l'écran d'accueil</b>. Tes données seront mieux protégées et l'app s'ouvrira en plein écran.</div>`
+      : `<div class="card install small">📲 <b>Installe l'app</b> : menu du navigateur → <b>Ajouter à l'écran d'accueil</b>.</div>`;
+  }
   if (S.active) {
     h += `<div class="card hero"><div class="lbl">Séance en cours</div><h2>${esc(S.active.name)}</h2>
       <p class="muted small">Commencée à ${new Date(S.active.start).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })} · <span class="woclock">${hms((Date.now() - S.active.start) / 1000)}</span></p>
@@ -721,8 +753,41 @@ function alertEnd() {
   if (S.settings.vibrate) buzz(400);
 }
 function buzz(ms) { if (!S.settings.vibrate) return; try { if (AND) AND.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
-function webBeep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(); o.frequency.value = 880; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); c.close(); }, 500); } catch (e) { } }
-function keepOn(on) { try { AND && AND.keepScreenOn(!!(on && S.settings.keepOn)); } catch (e) { } }
+let actx = null;
+function unlockAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0);
+  } catch (e) { }
+}
+if (!AND) ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (!actx || actx.state !== 'running') unlockAudio(); }, true));
+function webBeep() {
+  try {
+    if (!actx) unlockAudio(); if (actx.state === 'suspended') actx.resume();
+    [0, 0.28, 0.56].forEach((t, k) => {
+      const o = actx.createOscillator(), g = actx.createGain(); const t0 = actx.currentTime + t;
+      o.type = 'square'; o.frequency.value = k === 2 ? 1320 : 880; g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.24);
+    });
+  } catch (e) { }
+}
+let wakeLock = null;
+async function keepOn(on) {
+  if (AND) { try { AND.keepScreenOn(!!(on && S.settings.keepOn)); } catch (e) { } return; }
+  try {
+    if (on && S.settings.keepOn && 'wakeLock' in navigator) { if (!wakeLock || wakeLock.released) wakeLock = await navigator.wakeLock.request('screen'); }
+    else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { }
+}
+const IS_STANDALONE = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const CAN_VIBRATE = !!(AND || navigator.vibrate);
+document.addEventListener('visibilitychange', () => {
+  if (AND) return;
+  if (document.hidden) window.onAppPause(); else { window.onAppResume(); if (S && S.active) keepOn(true); }
+});
 window.onAppPause = () => {
   saveNow();
   if (T && !T.ended && AND) { try { AND.scheduleAlarm(T.end, T.kind === 'work' ? 'Effort terminé' : 'Repos terminé ⏱', T.label || 'Série suivante !'); } catch (e) { } }
@@ -852,7 +917,16 @@ SCREENS.settings = () => {
   });
   h += `</div><div class="sec">Minuteur</div><div class="card"><div class="field"><label>Repos par défaut (nouveaux exercices)</label>
     <div class="chips">${[45, 60, 90, 120, 150, 180].map(n => `<button class="chip ${st.rest === n ? 'on' : ''}" data-a="setRest" data-n="${n}">${mmss(n)}</button>`).join('')}</div></div>
-    ${sw('sound', 'Son en fin de repos')}${sw('vibrate', 'Vibration')}${sw('keepOn', 'Garder l\'écran allumé pendant la séance')}</div>
+    ${sw('sound', 'Son en fin de repos', AND ? '' : 'Sur iPhone : désactive le mode silencieux pour entendre le bip.')}${CAN_VIBRATE ? sw('vibrate', 'Vibration') : ''}${sw('keepOn', 'Garder l\'écran allumé pendant la séance')}</div>
+    ${AND ? '' : `<div class="sec">Hors ligne</div><div class="card"><div class="small muted" id="imgStatus">Photos d'exercices : vérification…</div>
+    <button class="btn block" style="margin-top:10px" data-a="cacheImgs">⬇️ Télécharger toutes les photos (≈ 13 Mo)</button>
+    <p class="tiny" style="margin:8px 2px 0">À faire une fois en Wi-Fi : l'app marchera ensuite entièrement sans réseau à la salle.</p></div>`}
+    <div class="sec">Mises à jour</div><div class="card">
+    <div class="kv"><span>Version installée</span><b>${esc(APP_VER.name)}${AND ? '' : ' (web)'}</b></div>
+    ${AND ? `${sw('autoUpdate', 'Vérifier automatiquement', 'Cherche les nouvelles versions sur GitHub (dépôt 1989sam/infantino-fit)')}
+    ${UPD ? updCard() : `<button class="btn block" data-a="checkUpd" style="margin-top:6px">Vérifier maintenant</button>`}
+    ${S.updLast ? `<p class="tiny" style="margin:8px 2px 0">Dernière vérification : ${new Date(S.updLast).toLocaleString('fr-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>` : ''}`
+    : `<p class="small muted" style="margin:8px 2px 0">La version web se met à jour toute seule depuis GitHub à chaque ouverture avec Internet.</p>`}</div>
     <div class="sec">Sauvegarde & export</div><div class="card">
     <button class="btn block" data-a="exportJson">💾 Sauvegarde complète (.json)</button>
     <p class="tiny" style="margin:6px 2px 12px">Tout : programmes, historique, mensurations, exercices perso. À garder pour changer de téléphone.</p>
@@ -864,11 +938,12 @@ SCREENS.settings = () => {
     <div class="kv"><span>Séances enregistrées</span><b>${S.workouts.length}</b></div><div class="kv"><span>Programmes</span><b>${S.templates.length}</b></div>
     <div class="kv"><span>Exercices perso</span><b>${S.customEx.length}</b></div><div class="kv"><span>Mesures corporelles</span><b>${S.body.length}</b></div>
     <button class="btn ghost block" style="margin-top:10px" data-a="restoreProgram">↺ Réinstaller le programme de départ (J1 à J5)</button></div>
-    <div class="card tiny" style="text-align:center;line-height:1.6"><img src="logo.png" style="width:64px;border-radius:14px"><br><b style="color:var(--tx)">Infantino-Fit 1.0</b><br>
+    <div class="card tiny" style="text-align:center;line-height:1.6"><img src="logo.png" style="width:64px;border-radius:14px"><br><b style="color:var(--tx)">Infantino-Fit ${AND ? '' : 'Web '}${esc(APP_VER.name)}</b><br>
     Photos et descriptions d'exercices : Free Exercise DB (domaine public).<br>Toutes les données restent sur ton téléphone.</div>`;
   return h;
 };
 AFTER.settings = () => {
+  imgStatus();
   $('#view').oninput = null;
   $('#view').onchange = ev => { const k = ev.target.dataset.set; if (k) { S.settings[k] = ev.target.checked; save(); } };
 };
@@ -909,9 +984,15 @@ function barChart(labels, vals, unit, goal) {
 }
 
 /* ---------- export / import ---------- */
-function download(name, mime, content) {
+async function download(name, mime, content) {
   if (AND) { AND.exportFile(name, mime, content); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = name; a.click();
+  const file = new File([content], name, { type: mime });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); toast('Fichier exporté ✔'); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
 }
 function csvCell(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function exportCsv() {
@@ -980,7 +1061,9 @@ const ACT = {
     let t = `🏋️ ${w.name} — ${fdate(w.start, { weekday: 'long', day: 'numeric', month: 'long' })}\n⏱ ${hms((w.end - w.start) / 1000)} · ${woSets(w)} séries · ${fmtInt(woVolume(w))} kg\n\n`;
     w.exercises.forEach(x => { t += `• ${exName(ex(x.exId))}\n` + x.sets.map((s, i) => `   ${STYPE[s.type] || i + 1}. ${setStr(s, x.mode)}`).join('\n') + '\n'; });
     t += '\n— Infantino-Fit';
-    if (AND) AND.shareText('Partager la séance', t); else { navigator.clipboard && navigator.clipboard.writeText(t); toast('Copié'); }
+    if (AND) AND.shareText('Partager la séance', t);
+    else if (navigator.share) navigator.share({ text: t }).catch(() => { });
+    else { navigator.clipboard && navigator.clipboard.writeText(t); toast('Copié'); }
   },
   finishWo: () => finishWorkout(),
   discardWo: () => discardWorkout(false),
@@ -1144,6 +1227,14 @@ const ACT = {
   rotMove: el => { const r = S.rotation; const i = r.indexOf(el.dataset.id), j = i + (+el.dataset.d); if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; save(); rerender(); },
   rotToggle: el => { const r = S.rotation; const i = r.indexOf(el.dataset.id); if (i >= 0) r.splice(i, 1); else r.push(el.dataset.id); save(); closeSheet(); rerender(); },
   exportJson: () => exportJson(),
+  cacheImgs: () => cacheAllImages(true),
+  checkUpd: () => checkUpdate(true),
+  installUpd: el => {
+    if (!UPD || !AND) return;
+    if (S.active) { toast('Termine ta séance avant de mettre à jour'); return; }
+    saveNow(); $$('.updBtn').forEach(b => b.disabled = true); window.onUpdateProgress(0);
+    AND.downloadUpdate(UPD.apk);
+  },
   importJson: () => { if (AND) AND.importFile(); else $('#fileIn').click(); },
   exportCsv: () => { if (!S.workouts.length) { toast('Aucune séance à exporter'); return; } exportCsv(); },
   exportBodyCsv: () => { if (!S.body.length) { toast('Aucune mesure à exporter'); return; } exportBodyCsv(); },
@@ -1168,3 +1259,29 @@ if (S.active) {
   else if (tm) delete S.active.timer;
 }
 render(true);
+if (AND && S.settings.autoUpdate && Date.now() - (S.updLast || 0) > 6 * 3600e3) setTimeout(() => checkUpdate(false), 2500);
+if (!AND && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').then(() => {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+    if (IS_STANDALONE && !S.imgCached) navigator.serviceWorker.ready.then(() => setTimeout(() => cacheAllImages(false), 1500));
+  }).catch(() => { });
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) toast('Infantino-Fit a été mis à jour'); });
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const d = ev.data; if (!d || d.type !== 'imgProgress') return;
+    const el = $('#imgStatus'); if (el) el.textContent = `Photos d'exercices : ${d.done} / ${d.total} téléchargées`;
+    if (d.done >= d.total) { S.imgCached = true; save(); if (el) el.textContent = `Photos d'exercices : toutes disponibles hors ligne ✔`; }
+  });
+}
+function imageList() { const l = []; (window.EXDB || []).forEach(e => { for (let k = 0; k < e.n; k++) l.push(`img/${e.id}/${k}.webp`); }); return l; }
+function cacheAllImages(manual) {
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) { if (manual) toast('Recharge l\'app puis réessaie'); return; }
+  navigator.serviceWorker.controller.postMessage({ type: 'cacheImages', list: imageList() });
+  if (manual) toast('Téléchargement des photos en cours…');
+}
+async function imgStatus() {
+  const el = $('#imgStatus'); if (!el || !window.caches) return;
+  try { const c = await caches.open('ifw-img'); const n = (await c.keys()).length; const t = imageList().length;
+    el.textContent = n >= t ? 'Photos d\'exercices : toutes disponibles hors ligne ✔' : `Photos d'exercices : ${n} / ${t} disponibles hors ligne`; } catch (e) { }
+}
+

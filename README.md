@@ -1,4 +1,4 @@
-# Infantino-Fit 1.0
+# Infantino-Fit 1.1
 
 Application Android de suivi musculation (hors ligne), style Hevy.
 

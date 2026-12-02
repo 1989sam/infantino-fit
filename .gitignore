@@ -2,3 +2,5 @@ build/
 keystore.jks
 *.apk
 !release/*.apk
+*.jks
+*.keystore

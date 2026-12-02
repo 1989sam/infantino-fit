@@ -7,7 +7,7 @@ Application Android de suivi musculation (hors ligne), style Hevy.
 ## Contenu
 - `assets/www/` : l'application (HTML/CSS/JS) — `app.js` (logique), `program.js` (programme J1–J5), `db.js` (873 exercices)
 - `src/` : code Android (WebView, sauvegarde fichier, export/import, vibration, alarme de fin de repos)
-- `keystore.jks` : clé de signature (mot de passe : infantino). **À conserver** : sans elle, une mise à jour
+- `keystore.jks` : clé de signature (mot de passe demandé à la compilation, jamais écrit ici). **À conserver** : sans elle, une mise à jour
   oblige à désinstaller l'app (et donc à restaurer une sauvegarde .json).
 - `tools/` : génération de la base d'exercices et du logo
 

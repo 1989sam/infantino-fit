@@ -11,8 +11,11 @@ dalvik-exchange --dex --min-sdk-version=24 --output=build/classes.dex build/clas
 aapt package -f -M AndroidManifest.xml -S res -A assets -I "$SDK" -0 webp -0 png -F build/unsigned.apk
 (cd build && cp classes.dex classes.dex.tmp && mv classes.dex.tmp classes.dex && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f -p 4 build/unsigned.apk build/aligned.apk
-[ -f keystore.jks ] || keytool -genkeypair -keystore keystore.jks -storepass infantino -keypass infantino \
+# Mot de passe de la cle : variable KS_PASS, sinon demande au clavier (jamais ecrit dans le depot)
+[ -n "${KS_PASS:-}" ] || read -rsp "Mot de passe de la cle keystore.jks : " KS_PASS && echo
+export KS_PASS
+[ -f keystore.jks ] || keytool -genkeypair -keystore keystore.jks -storepass "$KS_PASS" -keypass "$KS_PASS" \
   -alias infantino -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Samuel Infantino, O=Infantino, C=BE" 2>/dev/null
-apksigner sign --ks keystore.jks --ks-pass pass:infantino --key-pass pass:infantino --ks-key-alias infantino \
+apksigner sign --ks keystore.jks --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias infantino \
   --out build/infantino-fit.apk build/aligned.apk
 apksigner verify build/infantino-fit.apk && ls -la build/infantino-fit.apk

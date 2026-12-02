@@ -150,7 +150,7 @@ function tab(name) { stack = [{ name, p: {} }]; render(true); }
 function setHeader(title, o) {
   o = o || {};
   const b = stack.length > 1 ? '<button class="back" data-a="back">‹</button>' : '<img class="logo" src="logo.png" alt="">';
-  $('#top').innerHTML = `${b}<h1>${esc(title)}</h1>${o.right || ''}`;
+  $('#top').innerHTML = `${b}<h1>${esc(title)}${o.ver ? `<span class="ver">${esc(o.ver)}</span>` : ''}</h1>${o.right || ''}`;
 }
 function render(resetScroll) {
   const v = curV();
@@ -260,7 +260,7 @@ const SCREENS = {}, AFTER = {};
 
 /* ---------- Accueil ---------- */
 SCREENS.home = () => {
-  setHeader('Infantino-Fit');
+  setHeader('Infantino-Fit', { ver: 'v' + APP_VER.name + (AND ? '' : ' web') });
   const nt = nextTemplate();
   const byDay = workoutsByDay();
   const plan = projectedPlan(8);
@@ -901,7 +901,7 @@ AFTER.progress = () => { const s = $('#progSel'); if (s) s.onchange = () => { pr
 
 /* ---------- Réglages ---------- */
 SCREENS.settings = () => {
-  setHeader('Réglages');
+  setHeader('Réglages', { ver: 'Infantino-Fit ' + APP_VER.name });
   const st = S.settings;
   const sw = (k, l, d) => `<div class="row" style="padding:10px 0"><div class="grow">${l}${d ? `<div class="tiny">${d}</div>` : ''}</div><label class="switch"><input type="checkbox" data-set="${k}" ${st[k] ? 'checked' : ''}><span></span></label></div>`;
   let h = `<div class="sec">Planning</div><div class="card"><div class="small muted" style="margin-bottom:8px">Jours d'entraînement (${st.days.length} j/sem)</div>

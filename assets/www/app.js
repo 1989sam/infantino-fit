@@ -44,7 +44,7 @@ const MEAS = [['weight', 'Poids', 'kg'], ['fat', 'Masse grasse', '%'], ['waist',
 const WD = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
 /* ---------- version & mises à jour ---------- */
-const WEB_VERSION = { name: '1.1', code: 2 };
+const WEB_VERSION = { name: '1.2', code: 3 };
 let APP_VER = WEB_VERSION;
 try { if (AND && AND.version) APP_VER = JSON.parse(AND.version()); } catch (e) { }
 let UPD = null, updManual = false, updState = '';
@@ -100,13 +100,13 @@ let S;
 function defaults() {
   return {
     v: 1, created: Date.now(),
-    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 2, 3, 4, 5], goal: 5, autoUpdate: true },
+    settings: { rest: 90, sound: true, vibrate: true, keepOn: true, days: [1, 4, 6, 0], goal: 4, autoUpdate: true },
     templates: [], rotation: [], customEx: [], workouts: [], body: [], active: null
   };
 }
 function buildDefaultTemplates() {
   return (window.DEFAULT_PROGRAM || []).map(p => ({
-    id: uid(), name: p.name, color: p.color, notes: p.notes || '',
+    id: uid(), name: p.name, color: p.color, notes: p.notes || '', rot: p.rot !== false,
     exercises: p.ex.map(x => {
       const e = ex(x.id); const mode = x.mode || defMode(e);
       const sets = []; for (let i = 0; i < x.sets; i++) sets.push({ type: 'n', w: x.w == null ? null : x.w, r: x.r || '', t: x.t || null, d: null });
@@ -126,11 +126,22 @@ function load() {
   let raw = '';
   try { if (AND) raw = AND.loadData(); } catch (e) { }
   if (!raw) try { raw = localStorage.getItem('infantinofit') || ''; } catch (e) { }
-  if (raw) { try { S = migrate(JSON.parse(raw)); return; } catch (e) { } }
+  if (raw) { try { S = migrate(JSON.parse(raw)); installProgram(); return; } catch (e) { } }
   S = defaults();
-  S.templates = buildDefaultTemplates();
-  S.rotation = S.templates.map(t => t.id);
-  saveNow();
+  installProgram();
+}
+/* Installe le programme livré avec l'app s'il n'est pas encore présent.
+   Les anciens programmes et tout l'historique sont conservés ; seule la rotation passe au nouveau. */
+function installProgram() {
+  const pv = window.PROGRAM_VERSION || 0;
+  if ((S.prog || 0) >= pv) return;
+  const t = buildDefaultTemplates();
+  S.templates.push(...t);
+  S.rotation = t.filter(x => x.rot).map(x => x.id);
+  if (S.workouts.length || S.prog === undefined) { S.settings.days = [1, 4, 6, 0]; S.settings.goal = 4; }
+  const fresh = !S.workouts.length && S.templates.length === t.length;
+  S.prog = pv; saveNow();
+  if (!fresh) setTimeout(() => toast('Nouveau programme ' + pv + ' installé'), 800);
 }
 let saveT;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 350); }
@@ -937,7 +948,7 @@ SCREENS.settings = () => {
     <div class="sec">Données</div><div class="card">
     <div class="kv"><span>Séances enregistrées</span><b>${S.workouts.length}</b></div><div class="kv"><span>Programmes</span><b>${S.templates.length}</b></div>
     <div class="kv"><span>Exercices perso</span><b>${S.customEx.length}</b></div><div class="kv"><span>Mesures corporelles</span><b>${S.body.length}</b></div>
-    <button class="btn ghost block" style="margin-top:10px" data-a="restoreProgram">↺ Réinstaller le programme de départ (J1 à J5)</button></div>
+    <button class="btn ghost block" style="margin-top:10px" data-a="restoreProgram">Réinstaller le programme ${window.PROGRAM_VERSION || ''}</button></div>
     <div class="card tiny" style="text-align:center;line-height:1.6"><img src="logo.png" style="width:64px;border-radius:14px"><br><b style="color:var(--tx)">Infantino-Fit ${AND ? '' : 'Web '}${esc(APP_VER.name)}</b><br>
     Photos et descriptions d'exercices : Free Exercise DB (domaine public).<br>Toutes les données restent sur ton téléphone.</div>`;
   return h;
@@ -1238,8 +1249,8 @@ const ACT = {
   importJson: () => { if (AND) AND.importFile(); else $('#fileIn').click(); },
   exportCsv: () => { if (!S.workouts.length) { toast('Aucune séance à exporter'); return; } exportCsv(); },
   exportBodyCsv: () => { if (!S.body.length) { toast('Aucune mesure à exporter'); return; } exportBodyCsv(); },
-  restoreProgram: () => confirmBox('Réinstaller le programme de départ ?', 'Les 5 séances J1 à J5 seront ajoutées à tes programmes (rien n\'est supprimé).', 'Ajouter', () => {
-    const t = buildDefaultTemplates(); S.templates.push(...t); t.forEach(x => S.rotation.push(x.id)); saveNow(); rerender(); toast('Programme ajouté');
+  restoreProgram: () => confirmBox('Réinstaller le programme ' + (window.PROGRAM_VERSION || '') + ' ?', 'Ses séances seront ajoutées à tes programmes et mises dans la rotation (rien n\'est supprimé).', 'Ajouter', () => {
+    const t = buildDefaultTemplates(); S.templates.push(...t); S.rotation = t.filter(x => x.rot).map(x => x.id); saveNow(); rerender(); toast('Programme ajouté');
   })
 };
 function exList(ctx) { return ctx === 'tpl' ? S.templates.find(t => t.id === stack.slice().reverse().find(v => v.name === 'tplEdit').p.id).exercises : curWo().exercises; }

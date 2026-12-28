@@ -1,11 +1,11 @@
-# Infantino-Fit 1.1
+# Infantino-Fit 1.2
 
 Application Android de suivi musculation (hors ligne), style Hevy.
 
 📖 **[Manuel d'utilisation](MANUEL.md)** — version iPhone : [infantino-fit-web](https://github.com/1989sam/infantino-fit-web)
 
 ## Contenu
-- `assets/www/` : l'application (HTML/CSS/JS) — `app.js` (logique), `program.js` (programme J1–J5), `db.js` (873 exercices)
+- `assets/www/` : l'application (HTML/CSS/JS) — `app.js` (logique), `program.js` (programme 2027, voir PROGRAMME-2027.md), `db.js` (873 exercices)
 - `src/` : code Android (WebView, sauvegarde fichier, export/import, vibration, alarme de fin de repos)
 - `keystore.jks` : clé de signature (mot de passe demandé à la compilation, jamais écrit ici). **À conserver** : sans elle, une mise à jour
   oblige à désinstaller l'app (et donc à restaurer une sauvegarde .json).

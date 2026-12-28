@@ -5,10 +5,16 @@ Disponible sur **Android** (APK) et **iPhone / navigateur** (web app).
 
 ---
 
+## Programme 2027
+
+Depuis la version 1.2, l'app contient le programme 2027 (haut / bas du corps, 4 séances : lundi, jeudi, samedi, dimanche, plus un mercredi cardio facultatif). Détail : [PROGRAMME-2027.md](https://github.com/1989sam/infantino-fit/blob/main/PROGRAMME-2027.md). À la mise à jour, il est ajouté et mis dans la rotation ; les anciens programmes et tout l'historique sont conservés.
+
+---
+
 ## 1. Installation
 
 ### Android
-1. Télécharge `Infantino-Fit-1.1.apk` (dossier `release/` du dépôt [infantino-fit](https://github.com/1989sam/infantino-fit)).
+1. Télécharge `Infantino-Fit-1.2.apk` (dossier `release/` du dépôt [infantino-fit](https://github.com/1989sam/infantino-fit)).
 2. Ouvre le fichier et autorise l'installation depuis une source inconnue si Android le demande.
 3. Au premier lancement, **accepte les notifications** : elles servent à l'alerte de fin de repos quand le téléphone est verrouillé.
 
@@ -24,7 +30,7 @@ Disponible sur **Android** (APK) et **iPhone / navigateur** (web app).
 | Onglet | Rôle |
 |---|---|
 | 🏠 **Accueil** | Séance du jour proposée, semaine en cours, statistiques, démarrage rapide |
-| 📋 **Programmes** | Tes modèles de séance (J1 à J5 et ceux que tu crées) |
+| 📋 **Programmes** | Tes modèles de séance (programme 2027 et ceux que tu crées) |
 | 📅 **Historique** | Calendrier des séances faites et prévues, détail de chaque séance |
 | 📈 **Progrès** | Poids de corps, mensurations, courbes par exercice, volume |
 | ⚙️ **Réglages** | Planning, minuteur, sauvegarde et export |
@@ -71,9 +77,9 @@ Disponible sur **Android** (APK) et **iPhone / navigateur** (web app).
 
 Réglages → **Planning** :
 - choisis tes **jours d'entraînement** (ex. lun → ven) et ton **objectif** de séances par semaine ;
-- règle l'**ordre de rotation** des programmes (↑ ↓). Après J1, l'app propose J2, et ainsi de suite.
+- règle l'**ordre de rotation** des programmes (↑ ↓). Après Lundi (haut A), l'app propose Jeudi (bas A), puis Samedi (haut B), puis Dimanche (bas B).
 
-Le **calendrier** (Historique) affiche les séances faites (en couleur) et prévues (en pointillés, avec J1…J5).
+Le **calendrier** (Historique) affiche les séances faites (en couleur) et prévues (en pointillés).
 Touche un jour pour voir la séance, ou **+ Ajouter** une séance oubliée.
 
 ---

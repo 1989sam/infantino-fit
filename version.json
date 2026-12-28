@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
-  "apk": "https://raw.githubusercontent.com/1989sam/infantino-fit/main/release/Infantino-Fit-1.1.apk",
-  "notes": "Mise à jour automatique depuis GitHub (Réglages > Mises à jour)."
+  "versionCode": 3,
+  "versionName": "1.2",
+  "apk": "https://raw.githubusercontent.com/1989sam/infantino-fit/main/release/Infantino-Fit-1.2.apk",
+  "notes": "Nouveau programme 2027 : haut / bas du corps, 4 séances (lundi, jeudi, samedi, dimanche) + mercredi cardio facultatif. Ton historique est conservé."
 }

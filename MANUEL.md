@@ -14,7 +14,7 @@ Depuis la version 1.2, l'app contient le programme 2027 (haut / bas du corps, 4 
 ## 1. Installation
 
 ### Android
-1. Télécharge `Infantino-Fit-1.3.apk` (dossier `release/` du dépôt [infantino-fit](https://github.com/1989sam/infantino-fit)).
+1. Télécharge `Infantino-Fit-1.4.apk` (dossier `release/` du dépôt [infantino-fit](https://github.com/1989sam/infantino-fit)).
 2. Ouvre le fichier et autorise l'installation depuis une source inconnue si Android le demande.
 3. Au premier lancement, **accepte les notifications** : elles servent à l'alerte de fin de repos quand le téléphone est verrouillé.
 

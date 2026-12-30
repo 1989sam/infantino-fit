@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "apk": "https://raw.githubusercontent.com/1989sam/infantino-fit/main/release/Infantino-Fit-1.3.apk",
-  "notes": "Nouveau logo orange IF. Rien d'autre ne change : ton programme et ton historique sont conservés."
+  "versionCode": 5,
+  "versionName": "1.4",
+  "apk": "https://raw.githubusercontent.com/1989sam/infantino-fit/main/release/Infantino-Fit-1.4.apk",
+  "notes": "L'icône remplit maintenant toute la forme sur l'écran d'accueil. Rien d'autre ne change."
 }

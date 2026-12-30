@@ -44,7 +44,7 @@ const MEAS = [['weight', 'Poids', 'kg'], ['fat', 'Masse grasse', '%'], ['waist',
 const WD = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
 /* ---------- version & mises à jour ---------- */
-const WEB_VERSION = { name: '1.2', code: 3 };
+const WEB_VERSION = { name: '1.3', code: 4 };
 let APP_VER = WEB_VERSION;
 try { if (AND && AND.version) APP_VER = JSON.parse(AND.version()); } catch (e) { }
 let UPD = null, updManual = false, updState = '';
